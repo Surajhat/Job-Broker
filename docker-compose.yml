@@ -1,0 +1,37 @@
+# One broker, with its data on the named volume "broker-data".
+#
+# Settings: copy .env.example to .env and change what you need. Compose reads
+# .env for the ${...} values below; anything not set uses the default after ":-".
+#
+# Database: if DATABASE_URL is set in .env, that is used. Otherwise the data
+# goes to /data/broker.db on the broker-data volume, so it survives restarts,
+# rebuilds and "docker compose down" (but not "down -v").
+#
+# Run exactly ONE copy. It owns the database and the scheduler, so a second
+# copy would launch duplicate nodes.
+services:
+  broker:
+    image: job-broker:${IMAGE_TAG:-dev}
+    build: .
+    restart: unless-stopped
+    stop_grace_period: 20s
+    ports:
+      # Bound to localhost only: the API has no authentication yet.
+      - "127.0.0.1:${HOST_PORT:-8000}:8000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/broker.db}
+      PROVIDER_DATABASE_URL: ${PROVIDER_DATABASE_URL:-sqlite:////data/provider.db}
+      IDLE_TIMEOUT_S: ${IDLE_TIMEOUT_S:-300}
+      MAX_NODES_PER_TEAM: ${MAX_NODES_PER_TEAM:-8}
+      SIM_SPEED: ${SIM_SPEED:-1}
+      ALLOW_CLOCK_CONTROL: ${ALLOW_CLOCK_CONTROL:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - broker-data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  broker-data:
